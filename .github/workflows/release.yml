@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 5 * * *" # every day, 05:17 UTC
   workflow_dispatch:
+    inputs:
+      keepalive:
+        description: Commit STATUS.md even if the last commit is recent
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ["convert.py", "test_convert.py", "sources.json", "overrides/**", ".github/workflows/**"]
@@ -48,6 +53,33 @@ jobs:
           version=$(python -c "import json; print(json.load(open('dist/manifest.json'))['version'])")
           gh release create "v$version" dist/*.json \
             --title "tracker-list $version" --notes-file release-notes.md --latest
+
+      # GitHub turns off scheduled workflows after 60 days without activity in the repo: if the last
+      # commit is 30 days old, a small commit of STATUS.md keeps this one running.
+      - name: Keep the schedule alive
+        run: |
+          last=$(git log -1 --format=%ct)
+          age=$(( ($(date +%s) - last) / 86400 ))
+          if [ "$age" -lt 30 ] && [ "${{ inputs.keepalive }}" != "true" ]; then
+            echo "Last commit $age days ago: nothing to do."
+            exit 0
+          fi
+          manifest=dist/manifest.json
+          if [ "$(cat unchanged)" = "true" ]; then manifest=previous/manifest.json; fi
+          version=$(python -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$manifest")
+          {
+            echo "# Status"
+            echo
+            echo "- Latest release: [v$version](https://github.com/${{ github.repository }}/releases/tag/v$version)"
+            echo "- Last checked: $(date -u +%Y-%m-%d)"
+            echo
+            echo "Updated by the release workflow at least once a month, so GitHub keeps its schedule running."
+          } > STATUS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add STATUS.md
+          git commit -m "chore: status, tracker-list $version"
+          git push
 
       - name: Keep the last 30 releases
         env:
