@@ -9,18 +9,52 @@ description = "Tracker, ad and cryptominer blocking lists for WebKit content blo
 readme = "README.md"
 license = "GPL-3.0-only"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["typer==0.29.2"]
 
-[project.optional-dependencies]
-dev = ["pytest==9.2.0", "mypy==2.4.1"]
+[project.scripts]
+tracker-list = "tracker_list.__main__:app"
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.6", "ty==0.0.107"]
 
 [tool.setuptools]
 packages = ["tracker_list"]
+
+[tool.uv]
+required-version = ">=0.12"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
 
-[tool.mypy]
-strict = true
-files = ["tracker_list", "tests"]
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",    # pycodestyle, pyflakes
+    "I",              # import sorting
+    "N",              # naming
+    "UP",             # modern syntax
+    "B",              # likely bugs
+    "SIM",            # simpler code
+    "RET",            # returns
+    "C90",            # complexity
+    "PL",             # pylint
+    "ANN",            # type annotations everywhere
+    "PT",             # pytest style
+    "TID",            # tidy imports
+    "E731",           # no lambdas assigned to names
+    "RUF",
+]
+ignore = [
+    "PLR2004", # magic values: tests compare to literals on purpose
+    "PLR0913", # the CLI command takes its options as arguments
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"

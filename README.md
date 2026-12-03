@@ -43,18 +43,18 @@ proxies (`sgtm.example.com`) that would take the lists past WebKit's limit for l
 
 ## How it's built
 
-The `tracker_list` package (typed Python 3.12, standard library only) keeps the network rules WebKit can
-express:
-domain-anchored `||host^`, `||host/path` and `||host^*/path`, with `third-party`, resource types,
+The `tracker_list` package (typed Python 3.12, managed with [uv](https://docs.astral.sh/uv/)) keeps the
+network rules WebKit can express: domain-anchored `||host^`, `||host/path` and `||host^*/path`, with `third-party`, resource types,
 `domain=` and `match-case`, and their `@@` exceptions. Cosmetic rules, regex rules and options like
 `$redirect` or `$csp` are skipped and counted per source in the manifest. Blocks already covered by a
 whole-host block of the same or a parent host are dropped.
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m tracker_list --cache cache   # download the sources (kept in cache/), build into dist/
-.venv/bin/pytest                                 # tests
-.venv/bin/mypy                                   # type check (strict)
+uv sync                               # Python 3.12 and the locked dependencies
+uv run tracker-list --cache cache     # download the sources (kept in cache/), build into dist/
+uv run pytest                         # tests
+uv run ruff check && uv run ruff format --check   # lint and format
+uv run ty check                       # types
 ```
 
 | Module | Does |
@@ -64,7 +64,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 | `content_rules` | rules → a WebKit list: blocks, then exceptions; redundancies dropped |
 | `sources` | `sources.json`, downloads (optionally cached) and `overrides/` |
 | `release` | the five lists, the manifest, the checks before publishing, release notes |
-| `__main__` | the command line |
+| `__main__` | the command line ([Typer](https://typer.tiangolo.com/)) |
 
 Every day a GitHub Action builds the lists and publishes a release when they've changed. It publishes
 nothing if a list would go over WebKit's limit or shrink by more than 30% from the last release (a

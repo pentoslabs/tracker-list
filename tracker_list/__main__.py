@@ -1,4 +1,4 @@
-"""Builds a release of the lists: `python -m tracker_list [--cache DIR] [--out DIR] [--previous MANIFEST]`.
+"""The command line: `uv run tracker-list [--cache DIR] [--out DIR] [--previous MANIFEST]`.
 
 Writes into --out (dist/ by default) the five lists and manifest.json, and next to it two files for the
 release workflow: `unchanged` ("true" when the lists are the previous release's) and `release-notes.md`.
@@ -6,11 +6,12 @@ Exits with an error (so the workflow publishes nothing) if a list goes over WebK
 by more than 30% against --previous.
 """
 
-from argparse import ArgumentParser, Namespace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from json import loads
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
+
+from typer import Exit, Option, Typer, echo
 
 from tracker_list.parser import ParseStats, parse_line
 from tracker_list.release import (
@@ -33,17 +34,30 @@ OVERRIDES = ROOT / "overrides"
 DEFAULT_OUT = ROOT / "dist"
 GROUPS = ("trackers", "ads", "cryptominers")
 
+app = Typer(add_completion=False, help="Build a release of the tracker, ad and cryptominer lists for WebKit.")
 
-def parse_arguments() -> Namespace:
-    parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, help="read and keep downloaded sources here")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="where to write the lists")
-    parser.add_argument("--previous", type=Path, help="the last release's manifest.json, to compare against")
-    return parser.parse_args()
+
+@app.command()
+def build_release(
+    cache: Annotated[Path | None, Option(help="Read and keep downloaded sources here.")] = None,
+    out: Annotated[Path, Option(help="Where to write the lists.")] = DEFAULT_OUT,
+    previous: Annotated[Path | None, Option(help="The last release's manifest.json, to compare against.")] = None,
+) -> None:
+    """Download the sources, build the five lists and their manifest, and check them before publishing."""
+    previous_manifest = load_previous(previous)
+    try:
+        manifest = build(cache, out)
+    except ReleaseError as error:
+        fail(str(error))
+    if previous_manifest and (problems := shrunk_lists(manifest, previous_manifest)):
+        fail("Lists shrank too much, not publishing:\n  " + "\n  ".join(problems))
+    (out / "manifest.json").write_text(manifest.to_json())
+    write_workflow_files(manifest, previous_manifest, out.parent)
+    print_summary(manifest)
 
 
 def build(cache: Path | None, out: Path) -> Manifest:
-    built = datetime.now(timezone.utc)
+    built = datetime.now(UTC)
     manifest = Manifest(version=version_for(built), built=built.isoformat(timespec="seconds"))
     groups: dict[str, list[NetworkRule]] = {group: [] for group in GROUPS}
     for source in load_sources(SOURCES_FILE):
@@ -68,29 +82,24 @@ def load_previous(path: Path | None) -> dict[str, Any] | None:
     return previous
 
 
+def write_workflow_files(manifest: Manifest, previous: dict[str, Any] | None, directory: Path) -> None:
+    """`unchanged` and `release-notes.md`, which the release workflow reads."""
+    (directory / "unchanged").write_text(f"{str(is_unchanged(manifest, previous)).lower()}\n")
+    (directory / "release-notes.md").write_text(release_notes(manifest, previous))
+
+
 def print_summary(manifest: Manifest) -> None:
-    print(f"tracker-list {manifest.version}")
+    echo(f"tracker-list {manifest.version}")
     for name, report in manifest.lists.items():
-        print(f"  {name}: {report.rules} rules")
+        echo(f"  {name}: {report.rules} rules")
     for source in manifest.sources:
-        print(f"  {source.name} {source.version}: kept {source.kept}, skipped {sum(source.skipped.values())}")
+        echo(f"  {source.name} {source.version}: kept {source.kept}, skipped {sum(source.skipped.values())}")
 
 
-def main() -> None:
-    arguments = parse_arguments()
-    previous = load_previous(arguments.previous)
-    try:
-        manifest = build(arguments.cache, arguments.out)
-    except ReleaseError as error:
-        raise SystemExit(str(error)) from error
-    if previous and (problems := shrunk_lists(manifest, previous)):
-        raise SystemExit("Lists shrank too much, not publishing:\n  " + "\n  ".join(problems))
-    (arguments.out / "manifest.json").write_text(manifest.to_json())
-    workflow_files = arguments.out.parent
-    (workflow_files / "unchanged").write_text(f"{str(is_unchanged(manifest, previous)).lower()}\n")
-    (workflow_files / "release-notes.md").write_text(release_notes(manifest, previous))
-    print_summary(manifest)
+def fail(message: str) -> None:
+    echo(message, err=True)
+    raise Exit(code=1)
 
 
 if __name__ == "__main__":
-    main()
+    app()

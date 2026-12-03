@@ -44,7 +44,7 @@ class ParseStats:
         self.skipped[reason] += 1
 
 
-class Unsupported(Exception):
+class UnsupportedFilterError(Exception):
     """A line WebKit can't express; the message is the reason it's skipped."""
 
 
@@ -64,7 +64,7 @@ def parse_line(line: str, stats: ParseStats) -> NetworkRule | None:
         return None
     try:
         rule = _parse_filter(line)
-    except Unsupported as reason:
+    except UnsupportedFilterError as reason:
         stats.skip(str(reason))
         return None
     stats.kept += 1
@@ -94,11 +94,11 @@ def _regex_for(char: str) -> str:
 
 def _parse_filter(line: str) -> NetworkRule:
     if COSMETIC.search(line):
-        raise Unsupported("cosmetic")
+        raise UnsupportedFilterError("cosmetic")
     is_exception = line.startswith("@@")
     pattern, options_text = _split_options(line.removeprefix("@@"))
     if not pattern.startswith("||"):
-        raise Unsupported("not domain-anchored")
+        raise UnsupportedFilterError("not domain-anchored")
     host, path = _parse_host_and_path(pattern.removeprefix("||"), keep_case="match-case" in options_text)
     options = _parse_options(options_text)
     return NetworkRule(
@@ -123,10 +123,10 @@ def _split_options(line: str) -> tuple[str, str]:
 def _parse_host_and_path(body: str, keep_case: bool) -> tuple[str, str | None]:
     match = HOST_AND_REST.match(body if keep_case else body.lower())
     if not match:
-        raise Unsupported("bad host")
+        raise UnsupportedFilterError("bad host")
     host, rest = match.group(1).lower(), match.group(2)
     if not VALID_HOST.match(host) or "." not in host.strip("."):
-        raise Unsupported("bad host")
+        raise UnsupportedFilterError("bad host")
     return host.strip("."), _parse_path(rest)
 
 
@@ -136,7 +136,7 @@ def _parse_path(rest: str) -> str | None:
     if rest.startswith("/"):
         path = path_regex(rest)
         if path is None and rest.strip("/^*|"):
-            raise Unsupported("unsupported path")
+            raise UnsupportedFilterError("unsupported path")
         return path
     if rest.startswith("^/"):
         return path_regex(rest[1:])
@@ -144,7 +144,7 @@ def _parse_path(rest: str) -> str | None:
         # `||host^*/fbds.js`: anything on the host, then this path.
         tail = path_regex(rest.lstrip("^*"))
         return f"/.*{tail}" if tail else None
-    raise Unsupported("unsupported path")
+    raise UnsupportedFilterError("unsupported path")
 
 
 def _parse_options(text: str) -> ParsedOptions:
@@ -153,7 +153,7 @@ def _parse_options(text: str) -> ParsedOptions:
         if option:
             _apply_option(option, options)
     if options.if_domains and options.unless_domains:
-        raise Unsupported("mixed domain option")
+        raise UnsupportedFilterError("mixed domain option")
     return options
 
 
@@ -171,12 +171,12 @@ def _apply_option(option: str, options: ParsedOptions) -> None:
     elif name == "match-case":
         options.case_sensitive = True
     elif name not in NEUTRAL_OPTIONS:
-        raise Unsupported(f"option {name}")
+        raise UnsupportedFilterError(f"option {name}")
 
 
 def _apply_domains(value: str, options: ParsedOptions) -> None:
     for entry in value.lower().split("|"):
         domain = entry.lstrip("~")
         if not VALID_HOST.match(domain) or not domain.isascii():
-            raise Unsupported("unsupported domain option")
+            raise UnsupportedFilterError("unsupported domain option")
         (options.unless_domains if entry.startswith("~") else options.if_domains).append(domain)
