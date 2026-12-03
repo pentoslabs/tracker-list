@@ -1,0 +1,57 @@
+name: Build and release the lists
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # every day, 05:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["convert.py", "test_convert.py", "sources.json", "overrides/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test the converter
+        run: python -m unittest -v
+
+      - name: Fetch the last release's manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern manifest.json --dir previous || echo "No release yet."
+
+      # Fails (and publishes nothing) if a list would break WebKit's limit or shrink by more than 30%.
+      - name: Build the lists
+        run: python convert.py --cache cache --previous previous/manifest.json
+
+      - name: Publish a release if the lists changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(cat unchanged)" = "true" ]; then
+            echo "The lists are the same as the last release's: nothing to publish."
+            exit 0
+          fi
+          version=$(python -c "import json; print(json.load(open('dist/manifest.json'))['version'])")
+          gh release create "v$version" dist/*.json \
+            --title "tracker-list $version" --notes-file release-notes.md --latest
+
+      - name: Keep the last 30 releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName --jq '.[30:][].tagName' |
+            xargs -r -n1 gh release delete --yes --cleanup-tag

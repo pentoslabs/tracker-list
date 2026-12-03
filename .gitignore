@@ -1,0 +1,7 @@
+dist/
+cache/
+previous/
+unchanged
+release-notes.md
+__pycache__/
+.DS_Store

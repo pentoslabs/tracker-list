@@ -1,0 +1,34 @@
+{
+  "trackers": [
+    {
+      "name": "EasyPrivacy",
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "license": "GPL-3.0-or-later (dual-licensed with CC BY-SA 3.0)",
+      "attribution": "The EasyList authors (https://easylist.to/)"
+    },
+    {
+      "name": "AdGuard Tracking Protection filter",
+      "url": "https://filters.adtidy.org/extension/ublock/filters/3.txt",
+      "license": "GPL-3.0",
+      "attribution": "AdGuard (https://github.com/AdguardTeam/AdguardFilters)",
+      "skipBareHosts": true,
+      "note": "Only its $third-party hosts and its path, option and exception rules: its ~96,000 other bare hosts are mostly single-site server-side tracking proxies (sgtm.example.com), which would take the lists past WebKit's rule limit for little gain."
+    }
+  ],
+  "cryptominers": [
+    {
+      "name": "NoCoin",
+      "url": "https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt",
+      "license": "MIT",
+      "attribution": "Hosh (https://github.com/hoshsadiq/adblock-nocoin-list)"
+    }
+  ],
+  "ads": [
+    {
+      "name": "EasyList",
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "license": "GPL-3.0-or-later (dual-licensed with CC BY-SA 3.0)",
+      "attribution": "The EasyList authors (https://easylist.to/)"
+    }
+  ]
+}

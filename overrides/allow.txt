@@ -1,0 +1,3 @@
+# Hosts never blocked, whatever the sources say: one per line, subdomains included.
+# Add a host here when blocking it breaks sites (with the reason); it's unblocked everywhere in the next
+# release.

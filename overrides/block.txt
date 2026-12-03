@@ -1,0 +1,1 @@
+! Extra rules in Adblock syntax (like ||tracker.example^$third-party), added to the tracker lists.
