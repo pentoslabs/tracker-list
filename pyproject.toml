@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracker-list"
+version = "1.0.0"
+description = "Tracker, ad and cryptominer blocking lists for WebKit content blockers, built from open filter lists."
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "mypy==1.15.0"]
+
+[tool.setuptools]
+packages = ["tracker_list"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.mypy]
+strict = true
+files = ["tracker_list", "tests"]

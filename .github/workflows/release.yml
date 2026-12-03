@@ -11,7 +11,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["convert.py", "test_convert.py", "sources.json", "overrides/**", ".github/workflows/**"]
+    paths: ["tracker_list/**", "tests/**", "pyproject.toml", "sources.json", "overrides/**", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -30,8 +30,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Test the converter
-        run: python -m unittest -v
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Type-check and test
+        run: |
+          mypy
+          pytest
 
       - name: Fetch the last release's manifest
         env:
@@ -40,7 +45,7 @@ jobs:
 
       # Fails (and publishes nothing) if a list would break WebKit's limit or shrink by more than 30%.
       - name: Build the lists
-        run: python convert.py --cache cache --previous previous/manifest.json
+        run: python -m tracker_list --cache cache --previous previous/manifest.json
 
       - name: Publish a release if the lists changed
         env:

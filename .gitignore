@@ -5,3 +5,7 @@ unchanged
 release-notes.md
 __pycache__/
 .DS_Store
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
