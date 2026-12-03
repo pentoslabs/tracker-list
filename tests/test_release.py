@@ -2,6 +2,7 @@ from collections.abc import Callable
 from json import loads
 from pathlib import Path
 from typing import Any
+from zlib import MAX_WBITS, decompress
 
 import pytest
 
@@ -59,6 +60,16 @@ class TestWriteLists:
         assert loads(written) == rules
         assert reports["trackers-block"].rules == 1
         assert reports["trackers-block"].bytes == len(written)
+
+    def test_writes_a_raw_deflate_copy_that_inflates_back(self, tmp_path: Path) -> None:
+        rules: list[ContentRule] = [{"trigger": {"url-filter": "x"}, "action": {"type": "block"}}] * 50
+
+        report = write_lists({"trackers-block": rules}, tmp_path)["trackers-block"].compressed
+
+        compressed = (tmp_path / report.file).read_bytes()
+        assert report.file == "trackers-block.json.deflate"
+        assert report.bytes == len(compressed) < len((tmp_path / "trackers-block.json").read_bytes())
+        assert decompress(compressed, -MAX_WBITS) == (tmp_path / "trackers-block.json").read_bytes()
 
     def test_refuses_a_list_over_webkits_limit(self, tmp_path: Path) -> None:
         rule: ContentRule = {"trigger": {"url-filter": "x"}, "action": {"type": "block"}}

@@ -22,7 +22,9 @@ https://github.com/pentoslabs/tracker-list/releases/latest/download/<list>.json
 | `cryptominers.json` | blocks cryptominers |
 
 `manifest.json` has the version, each list's rule count, size and SHA-256 (check it after downloading), and
-the version of every source. A typical setup: a "standard" level with `trackers-cookies`, `ads-cookies`
+the version of every source. Each list is also published as `<list>.json.deflate`, raw DEFLATE (RFC 1951,
+what Apple's `COMPRESSION_ZLIB` reads), about a tenth of the size: its file, size and SHA-256 are under
+the list's `compressed` key. A typical setup: a "standard" level with `trackers-cookies`, `ads-cookies`
 and `cryptominers`, and a "strict" one with `trackers-block`, `ads-block` and `cryptominers`.
 
 Each list stays under WebKit's limit of 150,000 rules. Every rule's `url-filter` has the shape

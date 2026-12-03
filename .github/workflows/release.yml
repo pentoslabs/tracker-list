@@ -66,7 +66,7 @@ jobs:
             exit 0
           fi
           version=$(jq -r .version dist/manifest.json)
-          gh release create "v$version" dist/*.json \
+          gh release create "v$version" dist/*.json dist/*.json.deflate \
             --title "tracker-list $version" --notes-file release-notes.md --latest
 
       # GitHub turns off scheduled workflows after 60 days without activity in the repo: if the last

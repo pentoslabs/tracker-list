@@ -6,6 +6,7 @@ from hashlib import sha256
 from json import dumps
 from pathlib import Path
 from typing import Any
+from zlib import MAX_WBITS, compressobj
 
 from tracker_list.content_rules import build_content_rules
 from tracker_list.parser import ParseStats, parse_line
@@ -28,11 +29,20 @@ class SourceReport:
 
 
 @dataclass(frozen=True)
+class FileReport:
+    file: str
+    bytes: int
+    sha256: str
+
+
+@dataclass(frozen=True)
 class ListReport:
     file: str
     rules: int
     bytes: int
     sha256: str
+    # The same JSON, raw DEFLATE (RFC 1951): what apps download (Apple's COMPRESSION_ZLIB reads it).
+    compressed: FileReport
 
 
 @dataclass
@@ -85,8 +95,23 @@ def write_lists(lists: dict[str, list[ContentRule]], out: Path) -> dict[str, Lis
         data = (dumps(rules, separators=(",", ":"), sort_keys=True) + "\n").encode()
         file = f"{name}.json"
         (out / file).write_bytes(data)
-        reports[name] = ListReport(file, len(rules), len(data), sha256(data).hexdigest())
+        reports[name] = ListReport(
+            file, len(rules), len(data), sha256(data).hexdigest(), write_deflated(data, out, file)
+        )
     return reports
+
+
+def deflate(data: bytes) -> bytes:
+    """Raw DEFLATE (no zlib or gzip header), as Apple's Compression framework expects."""
+    compressor = compressobj(level=9, wbits=-MAX_WBITS)
+    return compressor.compress(data) + compressor.flush()
+
+
+def write_deflated(data: bytes, out: Path, file: str) -> FileReport:
+    compressed = deflate(data)
+    compressed_file = f"{file}.deflate"
+    (out / compressed_file).write_bytes(compressed)
+    return FileReport(compressed_file, len(compressed), sha256(compressed).hexdigest())
 
 
 def version_for(built: datetime) -> str:
@@ -104,11 +129,15 @@ def shrunk_lists(manifest: Manifest, previous: dict[str, Any]) -> list[str]:
 
 
 def is_unchanged(manifest: Manifest, previous: dict[str, Any] | None) -> bool:
-    """Whether every list is byte for byte the previous release's."""
+    """Whether every list (and its compressed copy) is byte for byte the previous release's."""
     if previous is None:
         return False
     previous_lists = previous.get("lists", {})
-    return all(previous_lists.get(name, {}).get("sha256") == report.sha256 for name, report in manifest.lists.items())
+    return all(
+        previous_lists.get(name, {}).get("sha256") == report.sha256
+        and previous_lists.get(name, {}).get("compressed", {}).get("sha256") == report.compressed.sha256
+        for name, report in manifest.lists.items()
+    )
 
 
 def _rule_change(previous_list: dict[str, Any] | None, rules: int) -> str:
